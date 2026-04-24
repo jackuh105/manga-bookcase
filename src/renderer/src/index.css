@@ -1,0 +1,226 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 
+ * Manga Bookcase Dark Theme
+ * Inspired by nhentai aesthetic: dark backgrounds, light text, pink/magenta accents
+ */
+
+:root {
+  /* Base colors - nhentai inspired dark theme */
+  --background: #1a1a1a;
+  --foreground: #f5f5f5;
+  
+  /* Card and container backgrounds */
+  --card: #242424;
+  --card-foreground: #f5f5f5;
+  
+  /* Popover (modal/dialog) */
+  --popover: #2a2a2a;
+  --popover-foreground: #f5f5f5;
+  
+  /* Primary action color - pink/magenta accent */
+  --primary: #ec407a;
+  --primary-foreground: #ffffff;
+  
+  /* Secondary */
+  --secondary: #333333;
+  --secondary-foreground: #f5f5f5;
+  
+  /* Muted text and backgrounds */
+  --muted: #2a2a2a;
+  --muted-foreground: #a0a0a0;
+  
+  /* Accent - same as primary for consistency */
+  --accent: #ec407a;
+  --accent-foreground: #ffffff;
+  
+  /* Destructive/error */
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  
+  /* Borders and inputs */
+  --border: #3a3a3a;
+  --input: #3a3a3a;
+  --ring: #ec407a;
+  
+  /* Radius scale */
+  --radius: 0.5rem;
+}
+
+/* Base layer styles */
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  
+  /* Scrollbar styling for dark theme */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: var(--muted);
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted-foreground);
+  }
+}
+
+/* Component layer - reusable patterns */
+@layer components {
+  /* Card hover effect */
+  .card-hover {
+    @apply transition-all duration-200 hover:bg-card/90 hover:shadow-lg;
+  }
+  
+  /* Focus ring for accessibility */
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+  
+  /* Button base styles */
+  .btn {
+    @apply inline-flex items-center justify-center rounded-md font-medium transition-colors focus-ring disabled:opacity-50 disabled:pointer-events-none;
+  }
+  
+  .btn-primary {
+    @apply btn bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+  
+  .btn-secondary {
+    @apply btn bg-secondary text-secondary-foreground hover:bg-secondary;
+  }
+  
+  .btn-ghost {
+    @apply btn text-muted-foreground hover:text-foreground hover:bg-muted;
+  }
+}
+
+/* Utility layer */
+@layer utilities {
+  /* Animation utilities */
+  .animate-fade-in {
+    animation: fadeIn 0.2s ease-out;
+  }
+  
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+  }
+}
+
+/* Keyframe animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── React Image Gallery Dark Theme Overrides ────────────────────────────── */
+
+.reader-gallery {
+  /* Full-height gallery container */
+  height: 100%;
+  width: 100%;
+}
+
+/* Main image container - centered */
+.image-gallery-content {
+  height: 100%;
+}
+
+.image-gallery-image {
+  /* Center image vertically and horizontally */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.image-gallery-image img {
+  /* Max dimensions to fit screen while maintaining aspect ratio */
+  max-height: calc(100vh - 60px);
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
+}
+
+/* Hide default slide wrapper borders */
+.image-gallery-slide-wrapper {
+  background: transparent;
+}
+
+/* Navigation arrows - subtle dark theme */
+.image-gallery-left-nav,
+.image-gallery-right-nav {
+  padding: 30px 10px;
+  color: var(--muted-foreground);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.image-gallery-left-nav:hover,
+.image-gallery-right-nav:hover {
+  color: var(--foreground);
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* SVG icons in navigation */
+.image-gallery-left-nav svg,
+.image-gallery-right-nav svg {
+  width: 48px;
+  height: 48px;
+}
+
+/* Fullscreen button */
+.image-gallery-fullscreen-button {
+  padding: 15px 10px;
+  color: var(--muted-foreground);
+  transition: color 0.2s ease;
+}
+
+.image-gallery-fullscreen-button:hover {
+  color: var(--foreground);
+}
+
+.image-gallery-fullscreen-button svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Loading spinner (when lazy loading) */
+.image-gallery-loading-spinner {
+  background: transparent;
+}
+
+/* Centered loading spinner */
+.image-gallery-loading-spinner::before {
+  border-color: var(--accent) transparent transparent transparent;
+}

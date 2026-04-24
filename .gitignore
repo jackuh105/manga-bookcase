@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+
+# Electron Builder
+*.exe
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+
+# Build output (Additional)
+dist-electron/
+out/
+
+# Local Data & Test Library
+library/
+test-manga/
+.test-user-data/
+
+# AI Agent logs & temporary files
+.sisyphus/
+session*.md
