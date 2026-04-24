@@ -56,13 +56,14 @@ export function LibraryPage({ onSelectManga }: LibraryPageProps) {
   const filteredManga = useMemo(() => {
     let result = entries
 
-    // Filter by title (case-insensitive contains)
+    // Filter by title, artist, or tags (case-insensitive contains)
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim()
       result = result.filter(
         (m) =>
           m.title.toLowerCase().includes(query) ||
-          (m.artist && m.artist.toLowerCase().includes(query))
+          (m.artist && m.artist.toLowerCase().includes(query)) ||
+          m.tags.some(tag => tag.toLowerCase().includes(query))
       )
     }
 
