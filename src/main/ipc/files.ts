@@ -25,7 +25,7 @@ export function registerFileHandlers(): void {
   // Open native folder selection dialog
   ipcMain.handle('files:openDialog', async () => {
     const result = await dialog.showOpenDialog({
-      properties: ['openDirectory'],
+      properties: ['openDirectory', 'multiSelections'],
       title: 'Select Manga Folder',
     })
 
