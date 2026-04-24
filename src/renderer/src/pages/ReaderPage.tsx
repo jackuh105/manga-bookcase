@@ -244,6 +244,7 @@ export function ReaderPage({
           lazyLoad={true}
           infinite={false}
           startIndex={initialPage}
+          slideDuration={0}
           onSlide={handleSlide}
           additionalClass="reader-gallery"
           useWindowKeyDown={true}
