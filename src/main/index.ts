@@ -1,4 +1,4 @@
-import { app, BrowserWindow, protocol, net } from 'electron'
+import { app, BrowserWindow, protocol } from 'electron'
 import { join } from 'path'
 import { readFile } from 'fs/promises'
 import { registerFileHandlers } from './ipc/files'
