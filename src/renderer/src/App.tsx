@@ -4,9 +4,10 @@ import { FavoritesPage } from './pages/FavoritesPage'
 import { ReaderPage } from './pages/ReaderPage'
 import { LibraryPage } from './pages/LibraryPage'
 import { BookmarksPage } from './pages/BookmarksPage'
+import { DetailsPage } from './pages/DetailsPage'
 import type { Manga } from '@shared/types'
 
-type Page = 'library' | 'favorites' | 'bookmarks' | 'reader'
+type Page = 'library' | 'favorites' | 'bookmarks' | 'reader' | 'details'
 
 function AppInner() {
   const [currentPage, setCurrentPage] = useState<Page>('library')
@@ -26,22 +27,17 @@ function AppInner() {
     }
   }, [])
 
-  // Handle manga selection - load progress and open reader
-  const handleMangaSelect = useCallback(async (manga: Manga): Promise<void> => {
-    setIsLoadingManga(true)
-    try {
-      const progress = await window.electronAPI.progress.get(manga.id)
-      setInitialPage(progress.lastPage)
-      setSelectedManga(manga)
-      setCurrentPage('reader')
-    } catch (error) {
-      console.error('Failed to load progress:', error)
-      setInitialPage(0)
-      setSelectedManga(manga)
-      setCurrentPage('reader')
-    } finally {
-      setIsLoadingManga(false)
-    }
+  // Handle manga selection - go to details page
+  const handleMangaSelect = useCallback((manga: Manga): void => {
+    setSelectedManga(manga)
+    setCurrentPage('details')
+  }, [])
+
+  // Handle starting to read from details page
+  const handleReadStart = useCallback((manga: Manga, pageIndex: number): void => {
+    setInitialPage(pageIndex)
+    setSelectedManga(manga)
+    setCurrentPage('reader')
   }, [])
 
   // Handle bookmark selection - open reader at bookmarked page
@@ -52,7 +48,7 @@ function AppInner() {
     setCurrentPage('reader')
   }, [])
 
-  // Handle reader close - save progress and return to library
+  // Handle reader close - save progress and return to details
   const handleReaderClose = useCallback(async (): Promise<void> => {
     if (selectedManga && progressSaveTimerRef.current) {
       // Clear pending debounced save
@@ -60,9 +56,8 @@ function AppInner() {
       progressSaveTimerRef.current = null
     }
     
-    setSelectedManga(null)
     setInitialPage(0)
-    setCurrentPage('library')
+    setCurrentPage('details')
   }, [selectedManga])
 
   // Handle page change with debounced progress save (1 second)
@@ -115,6 +110,17 @@ function AppInner() {
         return <FavoritesPage onSelectManga={handleMangaSelect} />
       case 'bookmarks':
         return <BookmarksPage onSelectManga={handleBookmarkSelect} />
+      case 'details':
+        return selectedManga ? (
+          <DetailsPage 
+            mangaId={selectedManga.id} 
+            onRead={handleReadStart} 
+            onBack={() => {
+              setSelectedManga(null)
+              setCurrentPage('library')
+            }} 
+          />
+        ) : null
       case 'reader':
         return (
           <div className="flex flex-col items-center justify-center min-h-[60vh]">
