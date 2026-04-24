@@ -56,15 +56,23 @@ export function LibraryPage({ onSelectManga }: LibraryPageProps) {
   const filteredManga = useMemo(() => {
     let result = entries
 
-    // Filter by title, artist, or tags (case-insensitive contains)
+    // Filter by title, artist, or tags (multi-keyword AND logic, cross-attribute)
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase().trim()
-      result = result.filter(
-        (m) =>
-          m.title.toLowerCase().includes(query) ||
-          (m.artist && m.artist.toLowerCase().includes(query)) ||
-          m.tags.some(tag => tag.toLowerCase().includes(query))
-      )
+      // Split query by spaces, filtering out empty strings
+      const keywords = searchQuery.toLowerCase().trim().split(/\s+/)
+      
+      result = result.filter((m) => {
+        const title = m.title.toLowerCase()
+        const artist = m.artist ? m.artist.toLowerCase() : ''
+        const tags = m.tags.map(tag => tag.toLowerCase())
+        
+        // ALL keywords must match at least one of the attributes (AND logic)
+        return keywords.every(keyword => 
+          title.includes(keyword) ||
+          artist.includes(keyword) ||
+          tags.some(tag => tag.includes(keyword))
+        )
+      })
     }
 
     // Filter by tags (OR logic - match if ANY selected tag present)
