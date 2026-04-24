@@ -7,6 +7,7 @@ interface MangaActions {
   addManga: (folderPath: string) => Promise<void>
   removeManga: (id: string) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
+  updateMangaTags: (id: string, tags: string[]) => Promise<void>
   refreshLibrary: () => Promise<void>
 }
 
@@ -26,6 +27,7 @@ const MangaActionsContext = createContext<MangaActions>({
   addManga: async () => {},
   removeManga: async () => {},
   toggleFavorite: async () => {},
+  updateMangaTags: async () => {},
   refreshLibrary: async () => {},
 })
 
@@ -127,9 +129,31 @@ function LibraryProvider({ children }: LibraryProviderProps) {
     }
   }, [entriesMap])
 
+  const updateMangaTags = useCallback(async (id: string, tags: string[]) => {
+    try {
+      setError(null)
+      const current = entriesMap[id]
+      if (!current) return
+      
+      const originalTags = current.tags
+      // Optimistic update
+      const updated: Manga = { ...current, tags }
+      setEntriesMap((prev) => ({ ...prev, [id]: updated }))
+      await window.electronAPI.library.updateMetadata(id, { tags })
+    } catch (err) {
+      // Revert on error
+      setEntriesMap((prev) => {
+        const reverted: Manga = { ...prev[id]!, tags: entriesMap[id]!.tags }
+        return { ...prev, [id]: reverted }
+      })
+      const message = err instanceof Error ? err.message : 'Failed to update tags'
+      setError(message)
+    }
+  }, [entriesMap])
+
   return (
     <LibraryContext.Provider value={{ entries, loading, error }}>
-      <MangaActionsContext.Provider value={{ addManga, removeManga, toggleFavorite, refreshLibrary }}>
+      <MangaActionsContext.Provider value={{ addManga, removeManga, toggleFavorite, updateMangaTags, refreshLibrary }}>
         {children}
       </MangaActionsContext.Provider>
     </LibraryContext.Provider>

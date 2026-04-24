@@ -10,7 +10,7 @@ interface DetailsPageProps {
 
 export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
   const { entries } = useLibrary()
-  const { toggleFavorite } = useMangaActions()
+  const { toggleFavorite, updateMangaTags } = useMangaActions()
   
   // Always get fresh manga from context
   const manga = useMemo(() => entries.find(m => m.id === mangaId), [entries, mangaId])
@@ -19,6 +19,10 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number>(0)
+  
+  // Tag editing state
+  const [isAddingTag, setIsAddingTag] = useState(false)
+  const [newTagValue, setNewTagValue] = useState('')
 
   useEffect(() => {
     if (!manga) return
@@ -89,6 +93,38 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
     onRead(manga, 0)
   }
 
+  const handleDeleteTag = async (tagToDelete: string) => {
+    if (!manga) return
+    const newTags = manga.tags.filter(tag => tag !== tagToDelete)
+    await updateMangaTags(manga.id, newTags)
+  }
+
+  const handleAddTagSubmit = async () => {
+    if (!manga) return
+    const trimmedTag = newTagValue.trim()
+    
+    if (trimmedTag) {
+      // Prevent duplicates
+      if (!manga.tags.includes(trimmedTag)) {
+        const newTags = [...manga.tags, trimmedTag]
+        await updateMangaTags(manga.id, newTags)
+      }
+    }
+    
+    // Reset state
+    setNewTagValue('')
+    setIsAddingTag(false)
+  }
+
+  const handleAddTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleAddTagSubmit()
+    } else if (e.key === 'Escape') {
+      setNewTagValue('')
+      setIsAddingTag(false)
+    }
+  }
+
   return (
     <div className="space-y-8 animate-fade-in pb-8">
       {/* Back Button */}
@@ -137,15 +173,50 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
           {/* Tags */}
           <div className="mb-6">
             <h3 className="text-sm font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Tags</h3>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {manga.tags && manga.tags.length > 0 ? (
                 manga.tags.map(tag => (
-                  <span key={tag} className="px-2.5 py-1 bg-muted/50 text-muted-foreground text-sm rounded-md border border-border/50">
-                    {tag}
+                  <span key={tag} className="group relative flex items-center px-2.5 py-1 bg-muted/50 text-muted-foreground text-sm rounded-md border border-border/50 transition-colors hover:bg-muted hover:text-foreground">
+                    <span>{tag}</span>
+                    <button
+                      onClick={() => handleDeleteTag(tag)}
+                      className="hidden group-hover:block ml-1 -mr-1 p-0.5 rounded-sm hover:bg-destructive hover:text-destructive-foreground transition-all"
+                      aria-label={`Remove tag ${tag}`}
+                      title="Remove tag"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
                   </span>
                 ))
               ) : (
-                <span className="text-sm text-muted-foreground/50 italic">No tags</span>
+                <span className="text-sm text-muted-foreground/50 italic mr-2">No tags</span>
+              )}
+              
+              {/* Add Tag Button/Input */}
+              {isAddingTag ? (
+                <input
+                  autoFocus
+                  type="text"
+                  value={newTagValue}
+                  onChange={(e) => setNewTagValue(e.target.value)}
+                  onKeyDown={handleAddTagKeyDown}
+                  onBlur={handleAddTagSubmit}
+                  placeholder="New tag..."
+                  className="px-2.5 py-1 text-sm bg-background border border-accent/50 rounded-md text-foreground focus:outline-none focus:ring-1 focus:ring-accent w-24 sm:w-32"
+                />
+              ) : (
+                <button
+                  onClick={() => setIsAddingTag(true)}
+                  className="flex items-center justify-center w-7 h-7 rounded-md bg-muted/30 text-muted-foreground border border-dashed border-border hover:bg-muted hover:text-foreground hover:border-solid transition-colors"
+                  aria-label="Add tag"
+                  title="Add tag"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                </button>
               )}
             </div>
           </div>
