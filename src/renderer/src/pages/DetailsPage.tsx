@@ -347,7 +347,14 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
       {/* Back to Top Button */}
       {showBackToTop && (
         <button
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={() => {
+            const scrollContainer = headerRef.current?.closest('.overflow-y-auto')
+            if (scrollContainer) {
+              scrollContainer.scrollTo({ top: 0, behavior: 'smooth' })
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
           className="fixed bottom-8 right-8 p-3 bg-accent text-accent-foreground rounded-full shadow-lg hover:bg-accent/90 transition-all z-50 animate-fade-in focus-ring"
           aria-label="Back to top"
           title="Back to top"
