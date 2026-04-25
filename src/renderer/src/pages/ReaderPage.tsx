@@ -8,6 +8,8 @@ interface ReaderPageProps {
   manga: Manga
   /** Initial page index (0-based) */
   initialPage?: number
+  /** Whether this reader is currently active/visible */
+  isActive?: boolean
   /** Callback when reader is closed */
   onClose: () => void
   /** Callback when page changes */
@@ -30,6 +32,7 @@ type ReadingMode = 'horizontal' | 'vertical'
 export function ReaderPage({
   manga,
   initialPage = 0,
+  isActive = true,
   onClose,
   onPageChange,
 }: ReaderPageProps) {
@@ -51,6 +54,12 @@ export function ReaderPage({
   const imageRefs = useRef<(HTMLImageElement | null)[]>([])
   const ratios = useRef<Map<number, number>>(new Map())
   const hasScrolledToInitial = useRef(false)
+
+  // Sync initialPage if it changes externally
+  useEffect(() => {
+    setCurrentPage(initialPage)
+    hasScrolledToInitial.current = false
+  }, [initialPage])
 
   // Save reading mode preference
   useEffect(() => {
@@ -183,6 +192,8 @@ export function ReaderPage({
 
   // Handle keyboard shortcuts
   useEffect(() => {
+    if (!isActive) return
+    
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         onClose()
@@ -191,12 +202,12 @@ export function ReaderPage({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [isActive, onClose])
 
   // Render loading state
   if (loadState === 'loading') {
     return (
-      <div className="fixed inset-0 bg-black flex flex-col items-center justify-center z-50">
+      <div className="flex-1 flex flex-col items-center justify-center bg-black">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-muted border-t-accent mb-4" />
         <p className="text-muted-foreground text-sm">Loading manga...</p>
       </div>
@@ -206,7 +217,7 @@ export function ReaderPage({
   // Render error state
   if (loadState === 'error') {
     return (
-      <div className="fixed inset-0 bg-black flex flex-col items-center justify-center z-50">
+      <div className="flex-1 flex flex-col items-center justify-center bg-black">
         <svg
           className="h-16 w-16 text-destructive mb-4"
           fill="none"
@@ -235,7 +246,7 @@ export function ReaderPage({
   }
 
   return (
-    <div className="fixed inset-0 bg-black flex flex-col z-50">
+    <div className="flex-1 flex flex-col bg-black overflow-hidden relative">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 bg-black/90 border-b border-border/50">
         {/* Back button */}
@@ -351,7 +362,7 @@ export function ReaderPage({
             slideDuration={0}
             onSlide={handleSlide}
             additionalClass="reader-gallery"
-            useWindowKeyDown={true}
+            useWindowKeyDown={isActive}
           />
         </div>
       ) : (
