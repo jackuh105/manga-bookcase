@@ -83,7 +83,7 @@ function createWindow(): BrowserWindow {
       mainWindow?.loadURL('http://localhost:5173/')
     }, 500)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(join(__dirname, '../../dist/renderer/index.html'))
   }
 
   return mainWindow
