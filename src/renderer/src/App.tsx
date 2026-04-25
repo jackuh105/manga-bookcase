@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, memo } from 'react'
 import { LibraryProvider } from './contexts/LibraryContext'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { ReaderPage } from './pages/ReaderPage'
@@ -10,6 +10,125 @@ import type { Manga } from '@shared/types'
 
 type Page = 'library' | 'favorites' | 'bookmarks'
 
+const HomeTabContent = memo(function HomeTabContent({
+  isActive,
+  currentPage,
+  setCurrentPage,
+  handleMangaSelect,
+  handleBookmarkSelect
+}: {
+  isActive: boolean,
+  currentPage: Page,
+  setCurrentPage: (page: Page) => void,
+  handleMangaSelect: (manga: Manga) => void,
+  handleBookmarkSelect: (manga: Manga, pageNumber: number) => void
+}) {
+  const renderContent = () => {
+    switch (currentPage) {
+      case 'library':
+        return <LibraryPage onSelectManga={handleMangaSelect} />
+      case 'favorites':
+        return <FavoritesPage onSelectManga={handleMangaSelect} />
+      case 'bookmarks':
+        return <BookmarksPage onSelectManga={handleBookmarkSelect} />
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className={`absolute inset-0 flex flex-col bg-background overflow-y-auto ${isActive ? 'z-10' : 'hidden z-0'}`}>
+      <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-sm">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h1 className="text-xl font-bold tracking-tight text-accent">
+            Manga Bookcase
+          </h1>
+          <nav className="flex gap-2">
+            <button
+              onClick={() => setCurrentPage('library')}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                currentPage === 'library'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            >
+              Library
+            </button>
+            <button
+              onClick={() => setCurrentPage('favorites')}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                currentPage === 'favorites'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            >
+              Favorites
+            </button>
+            <button
+              onClick={() => setCurrentPage('bookmarks')}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                currentPage === 'bookmarks'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            >
+              Bookmarks
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-6 flex-1">
+        {renderContent()}
+      </main>
+
+      <footer className="border-t border-border bg-card/50 px-4 py-3 text-center text-sm text-muted-foreground mt-auto">
+        Manga Bookcase v0.0.1
+      </footer>
+    </div>
+  )
+})
+
+const MangaTabContent = memo(function MangaTabContent({ 
+  tab, 
+  isActive, 
+  openReaderTab, 
+  handleTabBack, 
+  handlePageChange 
+}: { 
+  tab: Tab, 
+  isActive: boolean,
+  openReaderTab: (manga: Manga, pageIndex: number) => void,
+  handleTabBack: (id: string) => void,
+  handlePageChange: (mangaId: string, page: number) => void
+}) {
+  return (
+    <div 
+      className={`absolute inset-0 flex flex-col bg-background overflow-y-auto ${isActive ? 'z-20' : 'hidden z-0'}`}
+    >
+      {tab.manga && tab.view === 'details' && (
+        <main className="container mx-auto px-4 py-6 flex-1">
+          <DetailsPage 
+            mangaId={tab.manga.id} 
+            onRead={(manga, pageIndex) => openReaderTab(manga, pageIndex)} 
+            onBack={() => handleTabBack(tab.id)} 
+          />
+        </main>
+      )}
+      
+      {tab.manga && tab.view === 'reader' && (
+        <ReaderPage
+          manga={tab.manga}
+          initialPage={tab.initialPage}
+          isActive={isActive}
+          onClose={() => handleTabBack(tab.id)}
+          onPageChange={(page) => handlePageChange(tab.manga!.id, page)}
+        />
+      )}
+    </div>
+  )
+})
+
 function AppInner() {
   // Navigation state within the 'home' tab
   const [currentPage, setCurrentPage] = useState<Page>('library')
@@ -17,6 +136,12 @@ function AppInner() {
   // Tab state
   const [tabs, setTabs] = useState<Tab[]>([{ id: 'home', type: 'home', title: 'Home' }])
   const [activeTabId, setActiveTabId] = useState<string>('home')
+
+  // Keep track of activeTabId in a ref for stable callbacks
+  const activeTabIdRef = useRef(activeTabId)
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId
+  }, [activeTabId])
 
   // Debounce timer ref for progress saving
   const progressSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -29,52 +154,6 @@ function AppInner() {
       }
     }
   }, [])
-
-  // Global Keyboard Shortcuts for Tabs
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+Tab and Ctrl+Shift+Tab
-      if (e.ctrlKey && e.key === 'Tab') {
-        e.preventDefault()
-        setTabs(prevTabs => {
-          const currentIndex = prevTabs.findIndex(t => t.id === activeTabId)
-          if (currentIndex === -1) return prevTabs
-          
-          let nextIndex = e.shiftKey ? currentIndex - 1 : currentIndex + 1
-          if (nextIndex >= prevTabs.length) nextIndex = 0
-          if (nextIndex < 0) nextIndex = prevTabs.length - 1
-          
-          const nextTab = prevTabs[nextIndex]
-          if (nextTab) setActiveTabId(nextTab.id)
-          return prevTabs
-        })
-      }
-      
-      // Ctrl+W
-      if (e.ctrlKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault()
-        if (activeTabId !== 'home') {
-          handleTabClose(activeTabId)
-        }
-      }
-
-      // Ctrl+1 through Ctrl+9
-      if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
-        e.preventDefault()
-        const index = parseInt(e.key, 10) - 1
-        setTabs(prevTabs => {
-          const targetTab = prevTabs[index]
-          if (targetTab) {
-            setActiveTabId(targetTab.id)
-          }
-          return prevTabs
-        })
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeTabId]) // We need activeTabId to know which tab to close with Ctrl+W
 
   // Handle manga selection - open a new manga tab
   const handleMangaSelect = useCallback((manga: Manga): void => {
@@ -154,7 +233,7 @@ function AppInner() {
       newTabs.splice(index, 1)
       
       // If we are closing the active tab, fallback to an adjacent tab or home
-      if (id === activeTabId) {
+      if (id === activeTabIdRef.current) {
         // If there's a tab after this one, go to it. Otherwise go to the previous one.
         const nextActive = newTabs[index] || newTabs[index - 1]
         setActiveTabId(nextActive?.id || 'home')
@@ -162,7 +241,53 @@ function AppInner() {
       
       return newTabs
     })
-  }, [activeTabId])
+  }, [])
+
+  // Global Keyboard Shortcuts for Tabs
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+Tab and Ctrl+Shift+Tab
+      if (e.ctrlKey && e.key === 'Tab') {
+        e.preventDefault()
+        setTabs(prevTabs => {
+          const currentIndex = prevTabs.findIndex(t => t.id === activeTabIdRef.current)
+          if (currentIndex === -1) return prevTabs
+          
+          let nextIndex = e.shiftKey ? currentIndex - 1 : currentIndex + 1
+          if (nextIndex >= prevTabs.length) nextIndex = 0
+          if (nextIndex < 0) nextIndex = prevTabs.length - 1
+          
+          const nextTab = prevTabs[nextIndex]
+          if (nextTab) setActiveTabId(nextTab.id)
+          return prevTabs
+        })
+      }
+      
+      // Ctrl+W
+      if (e.ctrlKey && e.key.toLowerCase() === 'w') {
+        e.preventDefault()
+        if (activeTabIdRef.current !== 'home') {
+          handleTabClose(activeTabIdRef.current)
+        }
+      }
+
+      // Ctrl+1 through Ctrl+9
+      if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
+        e.preventDefault()
+        const index = parseInt(e.key, 10) - 1
+        setTabs(prevTabs => {
+          const targetTab = prevTabs[index]
+          if (targetTab) {
+            setActiveTabId(targetTab.id)
+          }
+          return prevTabs
+        })
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleTabClose]) // We use activeTabIdRef for the current tab
 
   // Handle going back within a manga tab
   const handleTabBack = useCallback((id: string) => {
@@ -205,19 +330,6 @@ function AppInner() {
     }, 1000)
   }, [])
 
-  const renderHomeContent = () => {
-    switch (currentPage) {
-      case 'library':
-        return <LibraryPage onSelectManga={handleMangaSelect} />
-      case 'favorites':
-        return <FavoritesPage onSelectManga={handleMangaSelect} />
-      case 'bookmarks':
-        return <BookmarksPage onSelectManga={handleBookmarkSelect} />
-      default:
-        return null
-    }
-  }
-
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Global Tab Bar */}
@@ -231,87 +343,25 @@ function AppInner() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col relative overflow-hidden">
         
-        {/* Home Tab Container (always mounted, hidden if not active) */}
-        <div className={`absolute inset-0 flex flex-col bg-background overflow-y-auto ${activeTabId === 'home' ? 'z-10' : 'opacity-0 pointer-events-none z-0'}`}>
-          {/* Header for Home */}
-          <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-sm">
-            <div className="flex items-center justify-between px-4 py-3">
-              <h1 className="text-xl font-bold tracking-tight text-accent">
-                Manga Bookcase
-              </h1>
-              {/* Navigation Tabs */}
-              <nav className="flex gap-2">
-                <button
-                  onClick={() => setCurrentPage('library')}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    currentPage === 'library'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
-                >
-                  Library
-                </button>
-                <button
-                  onClick={() => setCurrentPage('favorites')}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    currentPage === 'favorites'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
-                >
-                  Favorites
-                </button>
-                <button
-                  onClick={() => setCurrentPage('bookmarks')}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    currentPage === 'bookmarks'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
-                >
-                  Bookmarks
-                </button>
-              </nav>
-            </div>
-          </header>
+        {/* Home Tab Container */}
+        <HomeTabContent
+          isActive={activeTabId === 'home'}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          handleMangaSelect={handleMangaSelect}
+          handleBookmarkSelect={handleBookmarkSelect}
+        />
 
-          {/* Main Home Content */}
-          <main className="container mx-auto px-4 py-6 flex-1">
-            {renderHomeContent()}
-          </main>
-
-          {/* Footer */}
-          <footer className="border-t border-border bg-card/50 px-4 py-3 text-center text-sm text-muted-foreground mt-auto">
-            Manga Bookcase v0.0.1
-          </footer>
-        </div>
-
-        {/* Manga Tabs (always mounted, hidden via CSS if not active) */}
+        {/* Manga Tabs */}
         {tabs.filter(t => t.type === 'manga').map(tab => (
-          <div 
-            key={tab.id} 
-            className={`absolute inset-0 flex flex-col bg-background overflow-y-auto ${activeTabId === tab.id ? 'z-20' : 'opacity-0 pointer-events-none z-0'}`}
-          >
-            {tab.manga && tab.view === 'details' && (
-              <main className="container mx-auto px-4 py-6 flex-1">
-                <DetailsPage 
-                  mangaId={tab.manga.id} 
-                  onRead={(manga, pageIndex) => openReaderTab(manga, pageIndex)} 
-                  onBack={() => handleTabBack(tab.id)} 
-                />
-              </main>
-            )}
-            
-            {tab.manga && tab.view === 'reader' && (
-              <ReaderPage
-                manga={tab.manga}
-                initialPage={tab.initialPage}
-                isActive={activeTabId === tab.id}
-                onClose={() => handleTabBack(tab.id)}
-                onPageChange={(page) => handlePageChange(tab.manga!.id, page)}
-              />
-            )}
-          </div>
+          <MangaTabContent
+            key={tab.id}
+            tab={tab}
+            isActive={activeTabId === tab.id}
+            openReaderTab={openReaderTab}
+            handleTabBack={handleTabBack}
+            handlePageChange={handlePageChange}
+          />
         ))}
       </div>
     </div>
