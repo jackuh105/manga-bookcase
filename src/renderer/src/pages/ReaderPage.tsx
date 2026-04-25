@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import ImageGallery from 'react-image-gallery'
 import 'react-image-gallery/styles/image-gallery.css'
 import type { Manga } from '@shared/types'
@@ -20,6 +20,7 @@ interface GalleryImage {
 }
 
 type LoadState = 'loading' | 'success' | 'error'
+type ReadingMode = 'horizontal' | 'vertical'
 
 /**
  * ReaderPage - Manga reader using react-image-gallery
@@ -38,6 +39,23 @@ export function ReaderPage({
   const [currentPage, setCurrentPage] = useState<number>(initialPage)
   const [isBookmarked, setIsBookmarked] = useState<boolean>(false)
   const [showBookmarkToast, setShowBookmarkToast] = useState<boolean>(false)
+
+  // Reading mode state
+  const [readingMode, setReadingMode] = useState<ReadingMode>(() => {
+    const saved = localStorage.getItem('manga-bookcase-reading-mode')
+    return (saved as ReadingMode) || 'horizontal'
+  })
+
+  // Refs for vertical mode
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const imageRefs = useRef<(HTMLImageElement | null)[]>([])
+  const ratios = useRef<Map<number, number>>(new Map())
+  const hasScrolledToInitial = useRef(false)
+
+  // Save reading mode preference
+  useEffect(() => {
+    localStorage.setItem('manga-bookcase-reading-mode', readingMode)
+  }, [readingMode])
 
   // Load manga images on mount
   useEffect(() => {
@@ -86,6 +104,67 @@ export function ReaderPage({
     },
     [onPageChange]
   )
+
+  // Vertical mode: track visible page
+  useEffect(() => {
+    if (readingMode !== 'vertical' || loadState !== 'success' || images.length === 0) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let changed = false
+        entries.forEach((entry) => {
+          const index = Number(entry.target.getAttribute('data-index'))
+          ratios.current.set(index, entry.intersectionRatio)
+          changed = true
+        })
+
+        if (changed) {
+          let maxRatio = 0
+          let maxIndex = currentPage
+
+          ratios.current.forEach((ratio, index) => {
+            if (ratio > maxRatio) {
+              maxRatio = ratio
+              maxIndex = index
+            } else if (ratio === maxRatio && maxRatio > 0 && index < maxIndex) {
+              // tie-breaker: top image wins
+              maxIndex = index
+            }
+          })
+
+          if (maxIndex !== currentPage && maxRatio > 0) {
+            setCurrentPage(maxIndex)
+            onPageChange?.(maxIndex)
+            setIsBookmarked(false)
+          }
+        }
+      },
+      {
+        root: scrollContainerRef.current,
+        threshold: [0, 0.1, 0.25, 0.5, 0.75, 1],
+      }
+    )
+
+    imageRefs.current.forEach((img) => {
+      if (img) observer.observe(img)
+    })
+
+    return () => observer.disconnect()
+  }, [readingMode, loadState, images.length, currentPage, onPageChange])
+
+  // Vertical mode: initial scroll
+  useEffect(() => {
+    if (readingMode === 'vertical' && loadState === 'success' && !hasScrolledToInitial.current) {
+      const pageToScrollTo = currentPage > 0 ? currentPage : initialPage;
+      if (pageToScrollTo > 0 && imageRefs.current[pageToScrollTo]) {
+        // Use a short timeout to ensure the DOM has painted the images
+        setTimeout(() => {
+          imageRefs.current[pageToScrollTo]?.scrollIntoView()
+        }, 100)
+      }
+      hasScrolledToInitial.current = true
+    }
+  }, [readingMode, loadState, initialPage, currentPage])
 
   // Handle bookmark click
   const handleBookmarkClick = useCallback(async (): Promise<void> => {
@@ -186,8 +265,32 @@ export function ReaderPage({
           {manga.title}
         </h2>
 
-        {/* Right side: bookmark + page indicator */}
+        {/* Right side: reading mode + bookmark + page indicator */}
         <div className="flex items-center gap-3">
+          {/* Toggle Reading Mode Button */}
+          <button
+            onClick={() => {
+              // Reset the initial scroll flag so it can jump to the correct page when switching to vertical
+              hasScrolledToInitial.current = false;
+              setReadingMode((m) => (m === 'horizontal' ? 'vertical' : 'horizontal'));
+            }}
+            className="p-2 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:text-foreground hover:bg-muted"
+            aria-label={readingMode === 'horizontal' ? 'Switch to Vertical Mode' : 'Switch to Horizontal Mode'}
+            title={readingMode === 'horizontal' ? 'Vertical Mode' : 'Horizontal Mode'}
+          >
+            {readingMode === 'horizontal' ? (
+              // Horizontal icon (book open)
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+              </svg>
+            ) : (
+              // Vertical icon (list / stacked lines)
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25" />
+              </svg>
+            )}
+          </button>
+
           {/* Bookmark button */}
           <button
             onClick={handleBookmarkClick}
@@ -233,23 +336,44 @@ export function ReaderPage({
       )}
 
       {/* Gallery container */}
-      <div className="flex-1 flex items-center justify-center overflow-hidden">
-        <ImageGallery
-          items={images}
-          showThumbnails={false}
-          showFullscreenButton={true}
-          showPlayButton={false}
-          showBullets={false}
-          showIndex={false}
-          lazyLoad={true}
-          infinite={false}
-          startIndex={initialPage}
-          slideDuration={0}
-          onSlide={handleSlide}
-          additionalClass="reader-gallery"
-          useWindowKeyDown={true}
-        />
-      </div>
+      {readingMode === 'horizontal' ? (
+        <div className="flex-1 flex items-center justify-center overflow-hidden">
+          <ImageGallery
+            items={images}
+            showThumbnails={false}
+            showFullscreenButton={true}
+            showPlayButton={false}
+            showBullets={false}
+            showIndex={false}
+            lazyLoad={true}
+            infinite={false}
+            startIndex={currentPage}
+            slideDuration={0}
+            onSlide={handleSlide}
+            additionalClass="reader-gallery"
+            useWindowKeyDown={true}
+          />
+        </div>
+      ) : (
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto overflow-x-hidden bg-black"
+        >
+          <div className="w-full max-w-4xl mx-auto flex flex-col items-center">
+            {images.map((image, index) => (
+              <img
+                key={image.original}
+                ref={(el) => (imageRefs.current[index] = el)}
+                data-index={index}
+                src={image.original}
+                alt={`Page ${index + 1}`}
+                loading="lazy"
+                className="w-full h-auto object-contain block m-0"
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
