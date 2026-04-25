@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import type { Manga } from '@shared/types'
 import { useLibrary, useMangaActions } from '../contexts/LibraryContext'
 
@@ -23,6 +23,10 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
   // Tag editing state
   const [isAddingTag, setIsAddingTag] = useState(false)
   const [newTagValue, setNewTagValue] = useState('')
+
+  // Back to top state
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const headerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!manga) return
@@ -69,6 +73,29 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
       mounted = false
     }
   }, [manga])
+
+  // Observer for back to top button
+  useEffect(() => {
+    const headerElement = headerRef.current
+    if (!headerElement) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        // Show button when header is not intersecting (scrolled out of view)
+        setShowBackToTop(!entry?.isIntersecting)
+      },
+      {
+        root: null, // viewport
+        threshold: 0,
+      }
+    )
+
+    observer.observe(headerElement)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
 
   if (!manga) {
     return (
@@ -144,7 +171,7 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
       </button>
 
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row gap-8 bg-card rounded-xl p-6 shadow-sm border border-border">
+      <div ref={headerRef} className="flex flex-col md:flex-row gap-8 bg-card rounded-xl p-6 shadow-sm border border-border">
         {/* Cover */}
         <div className="w-full md:w-64 flex-shrink-0">
           <div className="aspect-[3/4] rounded-lg overflow-hidden bg-muted shadow-md">
@@ -316,6 +343,20 @@ export function DetailsPage({ mangaId, onRead, onBack }: DetailsPageProps) {
           </div>
         )}
       </div>
+
+      {/* Back to Top Button */}
+      {showBackToTop && (
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="fixed bottom-8 right-8 p-3 bg-accent text-accent-foreground rounded-full shadow-lg hover:bg-accent/90 transition-all z-50 animate-fade-in focus-ring"
+          aria-label="Back to top"
+          title="Back to top"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }
